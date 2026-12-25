@@ -134,11 +134,12 @@ function App() {
                         {passo.rotulo}
                       </button>
                     )}
+                    {/* Estado e país colados ao nome da cidade, antes do resto do caminho */}
+                    {i === 0 && <span className="local">{local(tela.cidade)}</span>}
                   </li>
                 ))}
               </ol>
             </nav>
-            <span className="local">{local(tela.cidade)}</span>
           </div>
           {formulario}
         </header>

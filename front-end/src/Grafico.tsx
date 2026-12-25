@@ -126,6 +126,8 @@ function escala(dados: Ponto[], w: number, h: number) {
     base,
     X: (i: number) => (n > 1 ? (i * w) / (n - 1) : w / 2),
     Y: (v: number) => base - ((v - lo) / (hi - lo || 1)) * (base - topo),
+    // O caminho inverso: a temperatura que corresponde a uma altura em pixels
+    valor: (y: number) => lo + ((base - y) / (base - topo)) * (hi - lo),
   }
 }
 
@@ -144,7 +146,7 @@ function curva(pts: Pt[]) {
   return d
 }
 
-// Degradê pela altura (que é a temperatura): vermelho forte em cima, neutro no meio, azul forte embaixo.
+// Degradê pela temperatura: vermelho forte na maior máxima da cidade, neutro no meio, azul forte na menor mínima.
 const PARADAS: [number, number[]][] = [
   [0, [158, 28, 23]],
   [0.14, [197, 48, 42]],
@@ -172,6 +174,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 
 // Desenha a faixa em pontinhos e a grade de fundo. Os dois dependem das bordas da faixa,
 // por isso ficam juntos: a grade some onde a faixa passa.
+// `cidade` é a escala das cores: a menor mínima e a maior máxima dos 30 anos.
 function desenharFaixaEGrade(
   faixa: HTMLCanvasElement,
   grade: HTMLCanvasElement,
@@ -179,8 +182,9 @@ function desenharFaixaEGrade(
   w: number,
   h: number,
   topoDoGrafico: number,
+  cidade: { lo: number; hi: number },
 ) {
-  const { X, Y, topo, base, eixo } = escala(dados, w, h)
+  const { X, Y, valor, eixo } = escala(dados, w, h)
   const densidade = window.devicePixelRatio || 1
 
   // 1. Preenche a faixa (máximas em cima, mínimas embaixo) num canvas escondido.
@@ -228,7 +232,10 @@ function desenharFaixaEGrade(
     for (let y = t; y <= b; y += s) {
       const borda = (1 - Math.min(y - t, b - y) / metade) ** 1.6 // 1 na borda, 0 no centro
       if (borda * 0.85 + 0.18 < BAYER[(Math.floor(y / s) % 4) * 4 + (Math.floor(x / s) % 4)]) continue
-      const [r, g, bb] = cor(Math.min(Math.max((y - topo) / (base - topo), 0), 1))
+      // A cor vem da temperatura do pontinho na escala da cidade, não da altura na tela:
+      // assim 30° tem a mesma cor nos anos, nos meses e nos dias, mesmo com o eixo Y mudando.
+      const o = (cidade.hi - valor(y)) / (cidade.hi - cidade.lo || 1)
+      const [r, g, bb] = cor(Math.min(Math.max(o, 0), 1))
       c.fillStyle = `rgba(${r},${g},${bb},${(0.45 + 0.55 * borda).toFixed(2)})`
       const lado = 0.9 + 1.9 * borda
       c.fillRect(x - lado / 2, y - lado / 2, lado, lado)
@@ -308,6 +315,14 @@ function Grafico({ clima, ano, mes, onAno, onMes }: Props) {
   // useMemo: a lista só muda quando o nível muda. Sem isso, cada movimento do mouse
   // criaria uma lista nova e redesenharia todos os pontinhos.
   const dados = useMemo(() => pontosDoNivel(clima, ano, mes), [clima, ano, mes])
+  // Escala das cores: igual em todos os níveis, porque vem dos 30 anos inteiros.
+  const cidade = useMemo(
+    () => ({
+      lo: Math.min(...clima.anos.map((a) => a.minima)),
+      hi: Math.max(...clima.anos.map((a) => a.maxima)),
+    }),
+    [clima],
+  )
   const { w, h } = tamanho
   const n = dados.length
 
@@ -330,8 +345,8 @@ function Grafico({ clima, ano, mes, onAno, onMes }: Props) {
     const faixa = faixaRef.current
     const grade = gradeRef.current
     if (!grafico || !faixa || !grade || !w || !h || dados.length === 0) return
-    desenharFaixaEGrade(faixa, grade, dados, w, h, grafico.offsetTop)
-  }, [dados, w, h])
+    desenharFaixaEGrade(faixa, grade, dados, w, h, grafico.offsetTop, cidade)
+  }, [dados, w, h, cidade])
 
   const { X, Y, topo, eixo } = escala(dados, w, h)
   const prender = (i: number) => Math.min(Math.max(i, 0), n - 1)
@@ -352,19 +367,25 @@ function Grafico({ clima, ano, mes, onAno, onMes }: Props) {
   const temSeca = n > 0 && secaDe < dados[n - 1].ate && secaAte > dados[0].de
   const secaX1 = temSeca ? X(prender(posicao(dados, secaDe))) : 0
   const secaX2 = temSeca ? X(prender(posicao(dados, secaAte))) : 0
+  const secaLargura = Math.max(5, secaX2 - secaX1)
+  const secaX = Math.min(secaX1, w - secaLargura)
+
+  // O primeiro e o último ponto encostam nas bordas da tela. Uma marca centrada ali sairia
+  // metade para fora, então é empurrada para dentro: `margem` é a metade da largura dela.
+  const dentro = (x: number, margem = 9) => Math.min(Math.max(x, margem), w - margem)
 
   // Ícones: fogo acima do ponto vermelho, gelo abaixo do azul, nuvem e sol sobre o eixo.
-  const dentro = (x: number) => Math.min(Math.max(x, 9), w - 9)
   const icones: { tipo: Tipo; x: number; y: number }[] = []
   if (iQuente >= 0) icones.push({ tipo: 'quente', x: dentro(X(iQuente)), y: Y(dados[iQuente].maxima) - 14 })
   if (iFrio >= 0) icones.push({ tipo: 'frio', x: dentro(X(iFrio)), y: Y(dados[iFrio].minima) + 14 })
   if (iChuva >= 0) icones.push({ tipo: 'chuva', x: dentro(X(iChuva)), y: eixo - 16 })
-  if (temSeca) icones.push({ tipo: 'seca', x: dentro((secaX1 + secaX2) / 2), y: eixo - 16 })
+  if (temSeca) icones.push({ tipo: 'seca', x: dentro(secaX + secaLargura / 2), y: eixo - 16 })
   // Se um ícone cair em cima de outro (o gelo e o sol costumam cair juntos), ele sobe até ficar livre.
   icones.forEach((icone, k) => {
     while (icones.slice(0, k).some((o) => Math.abs(o.x - icone.x) < 17 && Math.abs(o.y - icone.y) < 17)) {
       icone.y -= 17
     }
+    icone.y = Math.max(icone.y, 9) // nem por cima: nunca acima da borda do gráfico
   })
 
   // Valores do ponto sob o mouse, no canto superior direito.
@@ -461,17 +482,36 @@ function Grafico({ clima, ano, mes, onAno, onMes }: Props) {
               />
               <line x1={0} x2={w} y1={eixo} y2={eixo} stroke={TINTA} strokeOpacity={0.4} />
 
-              {temSeca && (
-                <rect x={secaX1} y={eixo - 3} width={Math.max(5, secaX2 - secaX1)} height={6} fill={SECA} />
-              )}
+              {temSeca && <rect x={secaX} y={eixo - 3} width={secaLargura} height={6} fill={SECA} />}
               {iChuva >= 0 && (
-                <line x1={X(iChuva)} x2={X(iChuva)} y1={eixo - 6} y2={eixo + 6} stroke={CHUVA} strokeWidth={3} />
+                <line
+                  x1={dentro(X(iChuva), 2)}
+                  x2={dentro(X(iChuva), 2)}
+                  y1={eixo - 6}
+                  y2={eixo + 6}
+                  stroke={CHUVA}
+                  strokeWidth={3}
+                />
               )}
               {iQuente >= 0 && (
-                <circle cx={X(iQuente)} cy={Y(dados[iQuente].maxima)} r={3.5} fill={FUNDO} stroke={QUENTE} strokeWidth={2} />
+                <circle
+                  cx={dentro(X(iQuente), 6)}
+                  cy={Y(dados[iQuente].maxima)}
+                  r={3.5}
+                  fill={FUNDO}
+                  stroke={QUENTE}
+                  strokeWidth={2}
+                />
               )}
               {iFrio >= 0 && (
-                <circle cx={X(iFrio)} cy={Y(dados[iFrio].minima)} r={3.5} fill={FUNDO} stroke={FRIO} strokeWidth={2} />
+                <circle
+                  cx={dentro(X(iFrio), 6)}
+                  cy={Y(dados[iFrio].minima)}
+                  r={3.5}
+                  fill={FUNDO}
+                  stroke={FRIO}
+                  strokeWidth={2}
+                />
               )}
 
               {atual !== null && (
