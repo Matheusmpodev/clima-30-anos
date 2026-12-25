@@ -87,23 +87,43 @@ def buscar_clima(lat: float, lon: float): #a cidade é representada pela latitud
 
     contagem = 0
     maior_seca = 0
+    inicio_atual = None
+    seca_inicio = None
+    seca_fim = None
 
-    for chuva in clima["precipitation_sum"]: # um for passa por cada dia e compara o "precipitation_sum", se for menor que 1mm conta como seco, e aumenta no contagem que dps vai para maior_seca, se chover mais q 1mm a contagem zera
+    for data, chuva in zip(clima["time"], clima["precipitation_sum"]): # um for passa por cada dia e compara o "precipitation_sum", se for menor que 1mm conta como seco, e aumenta no contagem que dps vai para maior_seca, se chover mais q 1mm a contagem zera
         if chuva < 1:
+            if contagem == 0: # primeiro dia seco depois de uma chuva: possível início da seca
+                inicio_atual = data
             contagem += 1
-            maior_seca = max(maior_seca, contagem)
+            if contagem > maior_seca: # bateu o recorde: guarda o tamanho e as datas
+                maior_seca = contagem
+                seca_inicio = inicio_atual
+                seca_fim = data
         else:
             contagem = 0
 
-    # 9. Camadas do gráfico: anos, meses de cada ano e dias
-    anos = media_ano.round(1).reset_index(name="temperatura")
+    # 9. Camadas do gráfico: média, máxima e mínima
+    anos = clima.groupby("ano").agg(
+        temperatura=("temperature_2m_mean", "mean"),
+        maxima=("temperature_2m_max", "max"),
+        minima=("temperature_2m_min", "min"),
+    ).round(1).reset_index()
 
-    media_mes = clima.groupby(["ano", "mes"])["temperature_2m_mean"].mean()
-    meses = media_mes.round(1).reset_index(name="temperatura")
+    meses = clima.groupby(["ano", "mes"]).agg(
+        temperatura=("temperature_2m_mean", "mean"),
+        maxima=("temperature_2m_max", "max"),
+        minima=("temperature_2m_min", "min"),
+    ).round(1).reset_index()
 
     clima["dia"] = clima["time"].dt.day
-    dias = clima[["ano", "mes", "dia", "temperature_2m_mean"]]
-    dias = dias.rename(columns={"temperature_2m_mean": "temperatura"})
+    dias = clima[["ano", "mes", "dia", "temperature_2m_mean",
+                  "temperature_2m_max", "temperature_2m_min"]]
+    dias = dias.rename(columns={
+        "temperature_2m_mean": "temperatura",
+        "temperature_2m_max": "maxima",
+        "temperature_2m_min": "minima",
+    })
     dias = dias.dropna()
 
 
@@ -122,7 +142,11 @@ def buscar_clima(lat: float, lon: float): #a cidade é representada pela latitud
                 "valor": clima.loc[linha_chuva, "precipitation_sum"],
             },
         },
-        "maior_seca": maior_seca,
+        "maior_seca": {
+            "dias": maior_seca,
+            "inicio": seca_inicio.strftime("%Y-%m-%d"),
+            "fim": seca_fim.strftime("%Y-%m-%d"),
+        },
         "anos": anos.to_dict(orient="records"),
         "meses": meses.to_dict(orient="records"),
         "dias": dias.to_dict(orient="records"),

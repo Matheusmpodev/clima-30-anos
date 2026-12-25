@@ -1,0 +1,10 @@
+{
+  "skills": {
+    "design-taste-frontend": {
+      "computedHash": "885144af31d84c86a175239f5afed5a1873440fb5238efd2c8ea100b48f9d445",
+      "source": "../../ferramentas/taste-skill",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}
