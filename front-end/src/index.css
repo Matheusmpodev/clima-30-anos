@@ -1,64 +1,28 @@
+@import './assets/font.css';
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  --fundo: #fafaf8;
+  --tinta: #16181d;
+  --texto: #4b4f58;
+  --suave: #696d76;
+  --linha: #e4e4df;
+  --borda: #cfcfc8;
+  --realce: #f0f0eb;
+  --erro: #b3261e;
+  --foco: #2563c9;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  font-family: 'Public Sans', system-ui, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--texto);
+  background: var(--fundo);
+  color-scheme: light;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -66,46 +30,342 @@ body {
   margin: 0;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+#root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.pagina {
+  flex: 1;
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 12vh, 7rem) 1.25rem 3rem;
 }
 
 h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
+  margin: 0 0 2rem;
+  color: var(--tinta);
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+
+/* Busca */
+
+.busca,
+.cidades,
+.barra {
+  max-width: 36rem;
 }
-p {
+
+.busca label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--tinta);
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.busca-linha {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.busca input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+  color: var(--tinta);
+  background: #fff;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  transition: border-color 0.15s;
+}
+
+.busca input:hover {
+  border-color: var(--suave);
+}
+
+.busca button {
+  padding: 0.7rem 1.25rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--tinta);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.busca button:hover {
+  background: #2e3138;
+}
+
+.busca button:active {
+  transform: translateY(1px);
+}
+
+.busca button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* Resultado da busca */
+
+.conteudo {
+  margin-top: 2.5rem;
+}
+
+.conteudo p {
   margin: 0;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+.cidades {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--linha);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+.cidades li {
+  border-bottom: 1px solid var(--linha);
+  animation: entrar 0.25s ease-out both;
+  animation-delay: calc(var(--i) * 30ms);
+}
+
+.cidades button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.85rem 0.5rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cidades button:hover {
+  background: var(--realce);
+}
+
+.cidade-nome {
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.cidade-local {
+  color: var(--suave);
+  font-size: 0.9rem;
+  text-align: right;
+}
+
+@media (max-width: 30rem) {
+  .cidades button {
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .cidade-local {
+    text-align: left;
+  }
+}
+
+/* Carregamento */
+
+.carregando-cidade {
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.carregando-cidade span {
+  margin-left: 0.5rem;
+  color: var(--suave);
+  font-weight: 400;
+}
+
+.conteudo .carregando-msg {
+  margin-top: 0.25rem;
+  animation: entrar 0.3s ease-out both;
+}
+
+.barra {
+  position: relative;
+  height: 2px;
+  margin-top: 1.25rem;
+  overflow: hidden;
+  background: var(--linha);
+  border-radius: 2px;
+}
+
+.barra::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  background: var(--tinta);
+  animation: correr 1.4s ease-in-out infinite;
+}
+
+/* Gráfico */
+
+h2 {
+  margin: 0;
+  color: var(--tinta);
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+h2 span {
+  margin-left: 0.6rem;
+  color: var(--suave);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.conteudo .nota {
+  margin: 0.35rem 0 1.25rem;
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
+.caminho ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+}
+
+.caminho li + li::before {
+  content: '›' / '';
+  margin: 0 0.5rem;
+  color: var(--suave);
+}
+
+.caminho button {
+  padding: 0;
+  font: inherit;
+  color: var(--texto);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--borda);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 0.15s, text-decoration-color 0.15s;
+}
+
+.caminho button:hover {
+  color: var(--tinta);
+  text-decoration-color: currentColor;
+}
+
+.caminho [aria-current] {
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.conteudo .recharts-wrapper {
+  animation: entrar 0.4s ease-out both;
+}
+
+.dica {
+  min-width: 9rem;
+  padding: 0.6rem 0.8rem;
+  background: #fff;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(22 24 29 / 0.08);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.conteudo .dica p {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--suave);
+}
+
+.conteudo .dica .dica-titulo {
+  margin-bottom: 0.3rem;
+  color: var(--tinta);
+  font-weight: 650;
+}
+
+.dica i {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.dica strong {
+  color: var(--tinta);
+  font-weight: 650;
+}
+
+/* Mensagens */
+
+.erro {
+  color: var(--erro);
+}
+
+/* Rodapé */
+
+.rodape {
+  padding: 1.5rem 1.25rem;
+  color: var(--suave);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.rodape a {
+  color: var(--tinta);
+  text-underline-offset: 2px;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes correr {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
