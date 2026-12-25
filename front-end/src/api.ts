@@ -1,4 +1,6 @@
-const API = 'http://127.0.0.1:8000'
+// Endereço do back-end: vem do arquivo .env (no computador) ou das variáveis da Vercel (publicado).
+// O Vite troca este valor pelo texto da variável na hora do build.
+const API = import.meta.env.VITE_API_URL
 
 export type Cidade = {
   name: string

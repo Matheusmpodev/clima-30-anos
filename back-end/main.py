@@ -1,3 +1,5 @@
+import os
+
 import requests
 import pandas as pd
 
@@ -6,9 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI();
 
+# Endereços do front que podem chamar esta API, separados por vírgula (ex.: "https://a.vercel.app,https://b.com").
+# No Render vem da variável ALLOWED_ORIGINS; no computador, sem a variável, vale o Vite local.
+# strip() tira espaços e rstrip("/") tira a barra do fim: o navegador manda a origem sem barra.
+origens = os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[origem.strip().rstrip("/") for origem in origens.split(",") if origem.strip()],
     allow_methods=["GET"],
 )
 

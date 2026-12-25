@@ -17,6 +17,13 @@ const MENSAGENS = [
   'Organizando anos, meses e dias...',
 ]
 
+// O back-end fica num plano gratuito que dorme depois de 15 minutos sem uso.
+// Se uma chamada demora mais que o normal, é provável que ele esteja religando.
+// /clima já leva alguns segundos com o servidor acordado, por isso espera mais.
+const ACORDANDO = 'Acordando o servidor, pode levar até 1 minuto...'
+const ESPERA_CIDADES = 5000
+const ESPERA_CLIMA = 15000
+
 function local(cidade: Cidade) {
   return [cidade.admin1, cidade.country].filter(Boolean).join(', ')
 }
@@ -25,7 +32,7 @@ function mensagemDe(erro: unknown) {
   return erro instanceof Error ? erro.message : 'Algo deu errado. Tente de novo.'
 }
 
-function Carregando({ cidade }: { cidade: Cidade }) {
+function Carregando({ cidade, acordando }: { cidade: Cidade; acordando: boolean }) {
   const [indice, setIndice] = useState(0)
 
   useEffect(() => {
@@ -43,8 +50,9 @@ function Carregando({ cidade }: { cidade: Cidade }) {
         {cidade.name}
         <span>{local(cidade)}</span>
       </p>
-      <p key={indice} className="carregando-msg">
-        {MENSAGENS[indice]}
+      {/* A key muda junto com o texto: o parágrafo é montado de novo e refaz a entrada suave */}
+      <p key={acordando ? 'acordando' : indice} className="carregando-msg">
+        {acordando ? ACORDANDO : MENSAGENS[indice]}
       </p>
     </div>
   )
@@ -56,6 +64,20 @@ function App() {
   const [ano, setAno] = useState<number | null>(null)
   const [mes, setMes] = useState<number | null>(null)
   const ocupado = tela.fase === 'buscando' || tela.fase === 'carregando'
+  const [acordando, setAcordando] = useState(false)
+
+  // "buscando" dura exatamente a chamada a /cidades, e "carregando", a chamada a /clima.
+  // Se passar do tempo de cada uma, troca a mensagem; quando a chamada termina, o cleanup desfaz tudo.
+  const espera =
+    tela.fase === 'buscando' ? ESPERA_CIDADES : tela.fase === 'carregando' ? ESPERA_CLIMA : null
+  useEffect(() => {
+    if (espera === null) return
+    const timer = setTimeout(() => setAcordando(true), espera)
+    return () => {
+      clearTimeout(timer)
+      setAcordando(false)
+    }
+  }, [espera])
 
   async function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -160,11 +182,13 @@ function App() {
         {/* Busca perto do rodapé; avisos e lista de cidades aparecem logo acima do campo */}
         <div className="capa-busca">
           {tela.fase === 'carregando' ? (
-            <Carregando cidade={tela.cidade} />
+            <Carregando cidade={tela.cidade} acordando={acordando} />
           ) : (
             <>
               <section className="conteudo">
-                {tela.fase === 'buscando' && <p role="status">Procurando cidades...</p>}
+                {tela.fase === 'buscando' && (
+                <p role="status">{acordando ? ACORDANDO : 'Procurando cidades...'}</p>
+              )}
 
                 {tela.fase === 'lista' && tela.cidades.length === 0 && (
                   <p role="status">Nenhuma cidade encontrada com esse nome.</p>
