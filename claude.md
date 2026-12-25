@@ -14,7 +14,6 @@ O dono do projeto está aprendendo: explique o que fez ao final de cada etapa.
 ## Stack
 
 - React + TypeScript + Vite, na pasta `front-end`.
-- Gráficos com Recharts.
 - Back-end em FastAPI, rodando em `http://127.0.0.1:8000`.
 
 ## Design
@@ -38,29 +37,59 @@ O dono do projeto está aprendendo: explique o que fez ao final de cada etapa.
 
 1. A pessoa digita a cidade e clica em "Buscar". O front chama `/cidades`.
 2. Aparece a lista de opções (cidade, estado, país). Se vier vazia, avisar que nenhuma cidade foi encontrada.
-3. Ao escolher, o front chama `/clima` e mostra uma tela de carregamento com mensagens que mudam
-   ("Buscando 30 anos de dados...", "Calculando recordes..."). A resposta demora alguns segundos.
+3. o escolher, o front chama `/clima` e mostra uma animação de carregamento no mesmo estilo
+   em pontinhos da capa. A resposta demora alguns segundos.
 4. Se `/clima` responder 429, mostrar a mensagem que vem em `detail`.
+
+## Design
+
+- App de dados com duas telas: a capa (busca) e a tela do gráfico. Não é um site de empresa:
+  sem menu, sem seções de landing page e sem fotos.
+- Referência visual obrigatória: `[pasta]/rascunho-capa.html` e `[pasta]/rascunho-grafico.html`.
+  Copie deles as cores, as fontes, as proporções e a lógica das animações.
+  Os números dos rascunhos são de exemplo: os dados vêm sempre da API.
+- Use a taste-skill só para refinar tipografia, espaçamento e animações sutis, sem mudar o que os rascunhos definem.
+- Fonte única: Martian Mono (Google Fonts). Fundo #F3F3F1, texto #0b0b0b.
+- Campos e botões: cantos retos (border-radius 0). Campo com fundo branco e texto preto, inclusive o placeholder.
+  Botão preto com texto branco.
+- Rodapé nas duas telas: faixa preta com "Dados: Open-Meteo" (link) em branco à esquerda
+  e os ícones do LinkedIn (https://www.linkedin.com/in/matheus-pereira-28b312350)
+  e do GitHub (https://github.com/Matheusmpodev) à direita.
+- Pouco texto: nada de títulos ou legendas explicando o gráfico. Uma informação aparece uma vez só.
+- Toda animação respeita prefers-reduced-motion.
+- Se a skill dataviz sugerir outras cores, as cores deste arquivo e dos rascunhos têm prioridade.
+
+## Capa
+
+- Título "30 anos de clima" no canto superior esquerdo, com as letras ondulando devagar,
+  na mesma largura da busca.
+- Busca no canto inferior esquerdo, perto do rodapé, com menos da metade da largura da tela:
+  campo "Digite uma cidade" e botão "Buscar" pequeno à frente.
+- Fundo: linhas topográficas pretas, fracas à esquerda e mais densas à direita, subindo e descendo devagar.
+- Canto inferior direito: lupa em pontinhos circulando sobre uma pequena tabela.
+- A capa não chama a API.
 
 ## Gráfico
 
-- Gráfico de área suavizado: uma faixa entre `minima` e `maxima`, com a linha da `temperatura` (média) por cima.
-- Cores: degradê vertical, azul embaixo (frio) e vermelho em cima (calor).
-- Eixo Y: da menor `minima` à maior `maxima` da cidade.
-- Eixo X começa nos 30 anos. Clicar num ano mostra os 12 meses dele. Clicar num mês mostra os dias.
-- Troca suave entre os níveis.
-- Caminho clicável no topo para voltar, por exemplo: "30 anos › 2015 › Novembro".
-- Ícones dos recordes:
-  - Fogo: dia mais quente (`recordes.mais_quente`)
-  - Gelo: dia mais frio (`recordes.mais_frio`)
-  - Nuvem com chuva: dia mais chuvoso (`recordes.maior_chuva`)
-  - Sol: maior seca (`maior_seca`)
-- Fogo, gelo e nuvem são de um dia só: aparecem no ano, depois no mês e depois no dia do recorde.
-- Sol: na visão de 30 anos, no ano em que a seca começou. Nas visões de meses e dias,
-  uma faixa clara marca todo o período da seca (de `maior_seca.inicio` a `maior_seca.fim`),
-  com o sol no começo.
-- Não mostrar cards de recordes.
-- Se a skill dataviz sugerir outras cores, as cores definidas neste arquivo têm prioridade.
+- Canto superior esquerdo: só o nome da cidade e, menor, estado e país.
+  O nome da cidade é o início do caminho clicável: "Montes Claros › 2015 › Novembro".
+- Busca pequena ("Outra cidade" + "Buscar") no canto superior direito.
+- O gráfico ocupa a largura inteira da tela: o primeiro ponto encosta na borda esquerda e o último na direita.
+  Mede a largura real do contêiner e redesenha ao redimensionar.
+- Faixa entre `minima` e `maxima` desenhada em pontinhos: pontos maiores e mais fortes nas bordas,
+  menores e mais ralos no centro. Cor pela temperatura: vermelho forte em cima, neutro no meio, azul forte embaixo.
+- Linha preta da `temperatura` (média) por cima da faixa.
+- Fundo: grade fina de pontos cinza, parada, que some ao redor da faixa e do eixo.
+- Eixo X com todos os anos ('96 a '25). Em telas estreitas, só de 5 em 5.
+- Eixo Y se ajusta aos dados de cada nível (anos, meses, dias).
+- Clique num ano mostra os meses dele; clique num mês mostra os dias. Troca suave entre os níveis.
+- Ao passar o mouse: linha vertical no ponto e, no canto superior direito, máxima, média e mínima,
+  mais o recorde, se houver naquele ponto. Sem caixa flutuante sobre o gráfico.
+- Recordes, só com ícones e marcas, sem texto sobre o gráfico:
+  - Fogo e ponto vermelho no dia mais quente; gelo e ponto azul no dia mais frio.
+  - Nuvem com chuva: marca no eixo do tempo, no dia mais chuvoso.
+  - Sol: barra no eixo do tempo cobrindo o período da maior seca (`maior_seca.inicio` a `maior_seca.fim`).
+  - Cada recorde aparece no ano, depois no mês e depois no dia dele.
 
 ## Rodapé (obrigatório)
 

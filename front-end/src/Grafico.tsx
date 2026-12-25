@@ -1,195 +1,294 @@
-import { useState } from 'react'
-import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceArea,
-  ReferenceDot,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type TooltipContentProps,
-} from 'recharts'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Ano, Clima } from './api'
 
-const QUENTE = '#d6452f'
-const FRIO = '#2f6fd6'
-const CHUVA = '#4f6f96'
-const SOL = '#c98500'
-const TINTA = '#16181d'
-const SUAVE = '#696d76'
-const LINHA = '#e4e4df'
+// Cores do rascunho-grafico.html
+const TINTA = '#0b0b0b'
+const FUNDO = '#f3f3f1'
+const QUENTE = '#9e1c17'
+const FRIO = '#123f8f'
+const CHUVA = '#2a67c0'
+const SECA = '#b36b00'
 
-type Temperaturas = Pick<Ano, 'temperatura' | 'maxima' | 'minima'>
-type Ponto = Temperaturas & { x: number; titulo: string; faixa: [number, number] }
-type Data = { ano: number; mes: number; dia: number }
+const DIA = 86_400_000
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+type Ponto = Pick<Ano, 'temperatura' | 'maxima' | 'minima'> & {
+  x: number // o ano, o mês ou o dia: o valor que vai para onAno e onMes
+  rotulo: string // texto no eixo
+  titulo: string // texto no topo, ao passar o mouse
+  forte: boolean // rótulo mais escuro; em telas estreitas, só esses aparecem
+  de: number // início do período que o ponto cobre (ms, UTC)
+  ate: number // fim do período (exclusivo)
+}
+
 type Tipo = 'quente' | 'frio' | 'chuva' | 'seca'
-type Recorde = { tipo: Tipo; titulo: string; valor: string; detalhe: string }
-type Icone = Recorde & { x: number | null; y: number | undefined; dx: number; dy: number }
+type Pt = [number, number]
 
-function ponto(x: number, titulo: string, t: Temperaturas): Ponto {
-  return {
-    x,
-    titulo,
-    temperatura: t.temperatura,
-    maxima: t.maxima,
-    minima: t.minima,
-    faixa: [t.minima, t.maxima],
-  }
+// ---------- Dados de cada nível ----------
+
+function temperaturas(t: Ano) {
+  return { temperatura: t.temperatura, maxima: t.maxima, minima: t.minima }
 }
 
-// "Novembro de 2015", "15 de novembro de 2015": o Intl do navegador escreve a data em português.
-function dataPorExtenso(data: Date, opcoes: Intl.DateTimeFormatOptions) {
-  const texto = data.toLocaleDateString('pt-BR', opcoes)
+function maiuscula(texto: string) {
   return texto[0].toUpperCase() + texto.slice(1)
-}
-
-// "2023-11-15" vira { ano: 2023, mes: 11, dia: 15 }, sem passar por fuso horário.
-function lerData(texto: string): Data {
-  const [ano, mes, dia] = texto.split('-').map(Number)
-  return { ano, mes, dia }
-}
-
-function diaPorExtenso(d: Data) {
-  return dataPorExtenso(new Date(d.ano, d.mes - 1, d.dia), {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-}
-
-// Um número que cresce com a data, para comparar datas: 2015-06-05 vira 20150605.
-function chave(d: Data) {
-  return d.ano * 10000 + d.mes * 100 + d.dia
 }
 
 // Os pontos do nível atual: 30 anos, os 12 meses de um ano ou os dias de um mês.
 function pontosDoNivel(clima: Clima, ano: number | null, mes: number | null): Ponto[] {
   if (ano === null) {
-    return clima.anos.map((a) => ponto(a.ano, String(a.ano), a))
+    const ultimo = clima.anos.length - 1
+    return clima.anos.map((a, i) => ({
+      ...temperaturas(a),
+      x: a.ano,
+      rotulo: `'${String(a.ano).slice(-2)}`,
+      titulo: String(a.ano),
+      forte: i % 5 === 0 || i === ultimo,
+      de: Date.UTC(a.ano, 0, 1),
+      ate: Date.UTC(a.ano + 1, 0, 1),
+    }))
   }
   if (mes === null) {
     return clima.meses
       .filter((m) => m.ano === ano)
-      .map((m) =>
-        ponto(m.mes, dataPorExtenso(new Date(ano, m.mes - 1), { month: 'long', year: 'numeric' }), m),
-      )
+      .map((m) => ({
+        ...temperaturas(m),
+        x: m.mes,
+        rotulo: MESES[m.mes - 1],
+        titulo: maiuscula(
+          new Date(ano, m.mes - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
+        ),
+        forte: (m.mes - 1) % 3 === 0 || m.mes === 12,
+        de: Date.UTC(ano, m.mes - 1, 1),
+        ate: Date.UTC(ano, m.mes, 1),
+      }))
   }
-  return clima.dias
-    .filter((d) => d.ano === ano && d.mes === mes)
-    .map((d) => ponto(d.dia, diaPorExtenso(d), d))
+  const dias = clima.dias.filter((d) => d.ano === ano && d.mes === mes)
+  const ultimo = dias.length
+  return dias.map((d) => ({
+    ...temperaturas(d),
+    x: d.dia,
+    rotulo: String(d.dia),
+    titulo: new Date(ano, mes - 1, d.dia).toLocaleDateString('pt-BR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+    // Dia 1, os múltiplos de 5 e o último, sem deixar dois rótulos colados no fim.
+    forte: d.dia === 1 || d.dia === ultimo || (d.dia % 5 === 0 && ultimo - d.dia >= 3),
+    de: Date.UTC(ano, mes - 1, d.dia),
+    ate: Date.UTC(ano, mes - 1, d.dia) + DIA,
+  }))
 }
 
-// Onde uma data cai no eixo X do nível atual (o ano, o mês ou o dia), ou null se ela não aparece.
-function xNoNivel(d: Data, ano: number | null, mes: number | null) {
-  if (ano === null) return d.ano
-  if (mes === null) return d.ano === ano ? d.mes : null
-  return d.ano === ano && d.mes === mes ? d.dia : null
+// "2023-11-15" vira o instante em UTC, sem passar pelo fuso horário do navegador.
+function utc(texto: string) {
+  const [ano, mes, dia] = texto.split('-').map(Number)
+  return Date.UTC(ano, mes - 1, dia)
 }
 
-// O trecho do eixo X coberto pela seca nas visões de meses e de dias, ou null se ela não passa por ali.
-// Cada mês (ou dia) ocupa meio ponto para cada lado, assim a faixa tem largura mesmo cobrindo um só.
-function trechoDaSeca(inicio: Data, fim: Data, ano: number | null, mes: number | null, dados: Ponto[]) {
-  if (ano === null || dados.length === 0) return null
-  const de = chave({ ano, mes: mes ?? 1, dia: 1 })
-  const ate = chave({ ano, mes: mes ?? 12, dia: 31 })
-  if (chave(fim) < de || chave(inicio) > ate) return null
-
-  const primeiro = dados[0].x
-  const ultimo = dados[dados.length - 1].x
-  const unidade = (d: Data) => (mes === null ? d.mes : d.dia)
-  const x1 = chave(inicio) >= de ? unidade(inicio) : primeiro
-  const x2 = chave(fim) <= ate ? unidade(fim) : ultimo
-  return { x1: Math.max(x1 - 0.5, primeiro), x2: Math.min(x2 + 0.5, ultimo) }
+function dataCurta(texto: string) {
+  return texto.split('-').reverse().join('/')
 }
 
 function graus(valor: number) {
-  return `${valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}°`
+  return `${valor.toFixed(1).replace('.', ',')}°`
 }
 
-// Marca a menor mínima, a maior máxima e valores redondos entre elas,
-// pulando os que ficariam colados nas pontas (a menos de 10% da altura).
-function marcasY(min: number, max: number) {
-  const altura = max - min
-  const passo = altura > 12 ? 5 : altura > 5 ? 2 : 1
-  const folga = altura * 0.1
-  const meio = []
-  for (let t = Math.ceil(min / passo) * passo; t < max; t += passo) {
-    if (t - min >= folga && max - t >= folga) meio.push(t)
+// Qual ponto contém a data, ou -1 se ela não aparece neste nível.
+function indiceDe(dados: Ponto[], t: number) {
+  return dados.findIndex((p) => t >= p.de && t < p.ate)
+}
+
+// A posição de uma data no eixo, em "índices": cada ponto cobre meio índice para cada lado.
+// Ex.: nos anos, 1º de janeiro de 2015 fica meio índice antes do ponto de 2015, e 1º de julho, em cima dele.
+// É o que deixa a barra da seca cobrir só a parte do período em que ela durou.
+function posicao(dados: Ponto[], t: number) {
+  const i = indiceDe(dados, t)
+  if (i >= 0) return i - 0.5 + (t - dados[i].de) / (dados[i].ate - dados[i].de)
+  return t < dados[0].de ? -0.5 : dados.length - 0.5
+}
+
+// ---------- Escalas e desenho ----------
+
+// Valores em pixels. A faixa vai do topo (maior máxima do nível) à base (menor mínima),
+// e os pontos vão de uma borda da tela à outra.
+function escala(dados: Ponto[], w: number, h: number) {
+  const topo = 36
+  const eixo = h - 44
+  const base = eixo - 30
+  const lo = Math.min(...dados.map((p) => p.minima))
+  const hi = Math.max(...dados.map((p) => p.maxima))
+  const n = dados.length
+  return {
+    topo,
+    eixo,
+    base,
+    X: (i: number) => (n > 1 ? (i * w) / (n - 1) : w / 2),
+    Y: (v: number) => base - ((v - lo) / (hi - lo || 1)) * (base - topo),
   }
-  return [min, ...meio, max]
 }
 
-// Desenhos dos ícones, numa área de 24 × 24 com centro em (12, 12).
+// Curva suave que passa por todos os pontos (Catmull-Rom convertida em Bézier).
+function curva(pts: Pt[]) {
+  let d = ''
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i]
+    const p1 = pts[i]
+    const p2 = pts[i + 1]
+    const p3 = pts[i + 2] ?? p2
+    d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)}`
+    d += ` ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)}`
+    d += ` ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`
+  }
+  return d
+}
+
+// Degradê pela altura (que é a temperatura): vermelho forte em cima, neutro no meio, azul forte embaixo.
+const PARADAS: [number, number[]][] = [
+  [0, [158, 28, 23]],
+  [0.14, [197, 48, 42]],
+  [0.3, [224, 98, 90]],
+  [0.46, [120, 110, 105]],
+  [0.54, [120, 120, 125]],
+  [0.7, [92, 151, 222]],
+  [0.86, [42, 103, 192]],
+  [1, [18, 63, 143]],
+]
+
+function cor(o: number) {
+  for (let k = 1; k < PARADAS.length; k++) {
+    if (o <= PARADAS[k][0]) {
+      const [oa, a] = PARADAS[k - 1]
+      const [ob, b] = PARADAS[k]
+      const t = (o - oa) / (ob - oa)
+      return a.map((v, i) => Math.round(v + (b[i] - v) * t))
+    }
+  }
+  return PARADAS[PARADAS.length - 1][1]
+}
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16)
+
+// Desenha a faixa em pontinhos e a grade de fundo. Os dois dependem das bordas da faixa,
+// por isso ficam juntos: a grade some onde a faixa passa.
+function desenharFaixaEGrade(
+  faixa: HTMLCanvasElement,
+  grade: HTMLCanvasElement,
+  dados: Ponto[],
+  w: number,
+  h: number,
+  topoDoGrafico: number,
+) {
+  const { X, Y, topo, base, eixo } = escala(dados, w, h)
+  const densidade = window.devicePixelRatio || 1
+
+  // 1. Preenche a faixa (máximas em cima, mínimas embaixo) num canvas escondido.
+  const oculto = document.createElement('canvas')
+  oculto.width = w
+  oculto.height = h
+  const o = oculto.getContext('2d', { willReadFrequently: true })
+  if (!o) return
+  const cima = dados.map((p, i): Pt => [X(i), Y(p.maxima)])
+  const baixo = dados.map((p, i): Pt => [X(i), Y(p.minima)]).reverse()
+  o.fill(
+    new Path2D(
+      `M${cima[0][0]} ${cima[0][1]}${curva(cima)} L${baixo[0][0]} ${baixo[0][1]}${curva(baixo)} Z`,
+    ),
+  )
+
+  // 2. Em cada coluna de pixels, onde a faixa começa e onde termina.
+  const img = o.getImageData(0, 0, w, h).data
+  const bordaCima = new Array<number>(w).fill(-1)
+  const bordaBaixo = new Array<number>(w).fill(-1)
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      if (img[(y * w + x) * 4 + 3] > 100) {
+        if (bordaCima[x] < 0) bordaCima[x] = y
+        bordaBaixo[x] = y
+      }
+    }
+  }
+
+  // 3. Pontinhos: maiores e mais fortes nas bordas, menores e mais ralos no centro.
+  faixa.width = w * densidade
+  faixa.height = h * densidade
+  faixa.style.width = `${w}px`
+  faixa.style.height = `${h}px`
+  const c = faixa.getContext('2d')
+  if (!c) return
+  c.setTransform(densidade, 0, 0, densidade, 0, 0)
+  c.clearRect(0, 0, w, h)
+  const s = 4
+  for (let x = 0; x < w; x += s) {
+    const t = bordaCima[x]
+    const b = bordaBaixo[x]
+    if (t < 0) continue
+    const metade = (b - t) / 2 || 1
+    for (let y = t; y <= b; y += s) {
+      const borda = (1 - Math.min(y - t, b - y) / metade) ** 1.6 // 1 na borda, 0 no centro
+      if (borda * 0.85 + 0.18 < BAYER[(Math.floor(y / s) % 4) * 4 + (Math.floor(x / s) % 4)]) continue
+      const [r, g, bb] = cor(Math.min(Math.max((y - topo) / (base - topo), 0), 1))
+      c.fillStyle = `rgba(${r},${g},${bb},${(0.45 + 0.55 * borda).toFixed(2)})`
+      const lado = 0.9 + 1.9 * borda
+      c.fillRect(x - lado / 2, y - lado / 2, lado, lado)
+    }
+  }
+
+  // 4. Grade de pontos parada, do topo da tela até o fim do gráfico,
+  //    com um respiro ao redor da faixa e na altura do eixo.
+  const altura = topoDoGrafico + h
+  grade.width = w * densidade
+  grade.height = altura * densidade
+  grade.style.width = `${w}px`
+  grade.style.height = `${altura}px`
+  const gg = grade.getContext('2d')
+  if (!gg) return
+  gg.setTransform(densidade, 0, 0, densidade, 0, 0)
+  gg.clearRect(0, 0, w, altura)
+  gg.fillStyle = 'rgba(11,11,11,0.22)'
+  for (let y = 6; y < altura - 2; y += 12) {
+    for (let x = 6; x < w; x += 12) {
+      const yg = y - topoDoGrafico
+      const px = Math.min(w - 1, x)
+      if (bordaCima[px] >= 0 && yg >= bordaCima[px] - 6 && yg <= bordaBaixo[px] + 6) continue
+      if (yg >= eixo - 2 && yg <= eixo + 26) continue
+      gg.fillRect(x - 0.6, y - 0.6, 1.2, 1.2)
+    }
+  }
+}
+
+// Ícones de traço no estilo Tabler Icons, numa área de 24 × 24.
 function Glifo({ tipo }: { tipo: Tipo }) {
   if (tipo === 'quente') {
     return (
-      <path
-        fill={QUENTE}
-        transform="translate(0 1.5)"
-        d="M12 2.5c.6 3.2 4.8 5.4 4.8 10.2a4.8 4.8 0 0 1-9.6 0c0-2.6 1.4-4.2 2.6-5.2-.1 2.1.8 3.4 1.9 3.9-.5-3.4-.1-6.4.3-8.9z"
-      />
+      <path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.621 -2.333 5.588c0 3.704 3.134 6.706 7 6.706s7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235" />
     )
   }
   if (tipo === 'frio') {
     return (
-      <g stroke={FRIO} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none">
-        {[0, 60, 120, 180, 240, 300].map((giro) => (
-          <path key={giro} transform={`rotate(${giro} 12 12)`} d="M12 12V3.5M9.6 5 12 7l2.4-2" />
+      <>
+        {[0, 60, 120].map((giro) => (
+          <path
+            key={giro}
+            transform={`rotate(${giro} 12 12)`}
+            d="M12 3v18M9.5 4.8l2.5 2l2.5 -2M9.5 19.2l2.5 -2l2.5 2"
+          />
         ))}
-      </g>
+      </>
     )
   }
   if (tipo === 'chuva') {
-    return (
-      <g>
-        <path
-          fill={CHUVA}
-          d="M7.5 14a3.5 3.5 0 0 1-.4-7 5 5 0 0 1 9.6 1.2A3 3 0 0 1 17 14z"
-        />
-        <path
-          stroke={CHUVA}
-          strokeWidth={2}
-          strokeLinecap="round"
-          d="M9 16.5l-1.2 3M12.5 16.5l-1.2 3M16 16.5l-1.2 3"
-        />
-      </g>
-    )
+    return <path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7M11 13v2m0 3v2m4 -5v2m0 3v2" />
   }
   return (
-    <g stroke={SOL} strokeWidth={2} strokeLinecap="round">
-      <circle cx={12} cy={12} r={4.2} fill={SOL} stroke="none" />
-      {[0, 45, 90, 135, 180, 225, 270, 315].map((giro) => (
-        <path key={giro} transform={`rotate(${giro} 12 12)`} d="M12 2.8v2.6" />
-      ))}
-    </g>
+    <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
   )
 }
 
-function Dica({ active, payload }: TooltipContentProps) {
-  if (!active || !payload?.length) return null
-  const p: Ponto = payload[0].payload
+const COR_DO_ICONE: Record<Tipo, string> = { quente: QUENTE, frio: FRIO, chuva: CHUVA, seca: SECA }
 
-  return (
-    <div className="dica">
-      <p className="dica-titulo">{p.titulo}</p>
-      <p>
-        <i style={{ background: QUENTE }} />
-        <strong>{graus(p.maxima)}</strong> máxima
-      </p>
-      <p>
-        <i style={{ background: TINTA }} />
-        <strong>{graus(p.temperatura)}</strong> média
-      </p>
-      <p>
-        <i style={{ background: FRIO }} />
-        <strong>{graus(p.minima)}</strong> mínima
-      </p>
-    </div>
-  )
-}
+// ---------- Componente ----------
 
 type Props = {
   clima: Clima
@@ -200,209 +299,224 @@ type Props = {
 }
 
 function Grafico({ clima, ano, mes, onAno, onMes }: Props) {
-  const [emFoco, setEmFoco] = useState<(Recorde & { left: number; top: number }) | null>(null)
+  const graficoRef = useRef<HTMLDivElement>(null)
+  const faixaRef = useRef<HTMLCanvasElement>(null)
+  const gradeRef = useRef<HTMLCanvasElement>(null)
+  const [tamanho, setTamanho] = useState({ w: 0, h: 0 })
+  const [indice, setIndice] = useState<number | null>(null)
 
-  const dados = pontosDoNivel(clima, ano, mes)
-  const min = Math.min(...dados.map((p) => p.minima))
-  const max = Math.max(...dados.map((p) => p.maxima))
+  // useMemo: a lista só muda quando o nível muda. Sem isso, cada movimento do mouse
+  // criaria uma lista nova e redesenharia todos os pontinhos.
+  const dados = useMemo(() => pontosDoNivel(clima, ano, mes), [clima, ano, mes])
+  const { w, h } = tamanho
+  const n = dados.length
+
+  // Mede a largura e a altura reais do gráfico; mede de novo quando a tela muda de tamanho.
+  useEffect(() => {
+    const grafico = graficoRef.current
+    if (!grafico) return
+    const observador = new ResizeObserver(([medida]) =>
+      setTamanho({
+        w: Math.round(medida.contentRect.width),
+        h: Math.round(medida.contentRect.height),
+      }),
+    )
+    observador.observe(grafico)
+    return () => observador.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const grafico = graficoRef.current
+    const faixa = faixaRef.current
+    const grade = gradeRef.current
+    if (!grafico || !faixa || !grade || !w || !h || dados.length === 0) return
+    desenharFaixaEGrade(faixa, grade, dados, w, h, grafico.offsetTop)
+  }, [dados, w, h])
+
+  const { X, Y, topo, eixo } = escala(dados, w, h)
+  const prender = (i: number) => Math.min(Math.max(i, 0), n - 1)
+  const atual = indice !== null && indice < n ? indice : null
   const clicavel = mes === null
+  const todosOsRotulos = w / Math.max(n - 1, 1) >= 32
 
+  // Recordes: cada um aparece no ano, no mês e no dia dele.
   const { recordes, maior_seca } = clima
-  const quente = lerData(recordes.mais_quente.data)
-  const frio = lerData(recordes.mais_frio.data)
-  const chuva = lerData(recordes.maior_chuva.data)
-  const secaInicio = lerData(maior_seca.inicio)
-  const secaFim = lerData(maior_seca.fim)
-  const seca = trechoDaSeca(secaInicio, secaFim, ano, mes, dados)
+  const tQuente = utc(recordes.mais_quente.data)
+  const tFrio = utc(recordes.mais_frio.data)
+  const tChuva = utc(recordes.maior_chuva.data)
+  const secaDe = utc(maior_seca.inicio)
+  const secaAte = utc(maior_seca.fim) + DIA
+  const iQuente = indiceDe(dados, tQuente)
+  const iFrio = indiceDe(dados, tFrio)
+  const iChuva = indiceDe(dados, tChuva)
+  const temSeca = n > 0 && secaDe < dados[n - 1].ate && secaAte > dados[0].de
+  const secaX1 = temSeca ? X(prender(posicao(dados, secaDe))) : 0
+  const secaX2 = temSeca ? X(prender(posicao(dados, secaAte))) : 0
 
-  // Fogo e gelo ficam na própria faixa: na máxima e na mínima do ponto do recorde.
-  const xQuente = xNoNivel(quente, ano, mes)
-  const xFrio = xNoNivel(frio, ano, mes)
-  const pontoEm = (x: number | null) => dados.find((p) => p.x === x)
+  // Ícones: fogo acima do ponto vermelho, gelo abaixo do azul, nuvem e sol sobre o eixo.
+  const dentro = (x: number) => Math.min(Math.max(x, 9), w - 9)
+  const icones: { tipo: Tipo; x: number; y: number }[] = []
+  if (iQuente >= 0) icones.push({ tipo: 'quente', x: dentro(X(iQuente)), y: Y(dados[iQuente].maxima) - 14 })
+  if (iFrio >= 0) icones.push({ tipo: 'frio', x: dentro(X(iFrio)), y: Y(dados[iFrio].minima) + 14 })
+  if (iChuva >= 0) icones.push({ tipo: 'chuva', x: dentro(X(iChuva)), y: eixo - 16 })
+  if (temSeca) icones.push({ tipo: 'seca', x: dentro((secaX1 + secaX2) / 2), y: eixo - 16 })
+  // Se um ícone cair em cima de outro (o gelo e o sol costumam cair juntos), ele sobe até ficar livre.
+  icones.forEach((icone, k) => {
+    while (icones.slice(0, k).some((o) => Math.abs(o.x - icone.x) < 17 && Math.abs(o.y - icone.y) < 17)) {
+      icone.y -= 17
+    }
+  })
 
-  // Nuvem e sol ficam numa linha acima do gráfico. O sol vai no ano em que a seca começou
-  // ou, nas visões de meses e dias, no começo da faixa. Se os dois ficarem perto, se afastam.
-  const LINHA_DE_CIMA = -30
-  const xChuva = xNoNivel(chuva, ano, mes)
-  const inicioNoNivel = xNoNivel(secaInicio, ano, mes)
-  const xSol = inicioNoNivel === null ? null : seca ? seca.x1 : inicioNoNivel
-  const perto = xChuva !== null && xSol !== null && Math.abs(xChuva - xSol) < 1
-  const afastar = perto ? (xSol <= xChuva ? 14 : -14) : 0
+  // Valores do ponto sob o mouse, no canto superior direito.
+  let dica = ''
+  if (atual !== null) {
+    const p = dados[atual]
+    const contem = (t: number) => t >= p.de && t < p.ate
+    const extras = []
+    if (contem(tQuente)) {
+      extras.push(`dia mais quente: ${graus(recordes.mais_quente.valor)} em ${dataCurta(recordes.mais_quente.data)}`)
+    }
+    if (contem(tFrio)) {
+      extras.push(`dia mais frio: ${graus(recordes.mais_frio.valor)} em ${dataCurta(recordes.mais_frio.data)}`)
+    }
+    if (contem(tChuva)) {
+      const mm = recordes.maior_chuva.valor.toFixed(1).replace('.', ',')
+      extras.push(`dia mais chuvoso: ${mm} mm em ${dataCurta(recordes.maior_chuva.data)}`)
+    }
+    if (secaDe < p.ate && secaAte > p.de) extras.push(`maior seca: ${maior_seca.dias} dias`)
+    dica = [p.titulo, `máx ${graus(p.maxima)}`, `média ${graus(p.temperatura)}`, `mín ${graus(p.minima)}`]
+      .concat(extras.map((e) => `·   ${e}`))
+      .join('   ')
+  }
 
-  const icones: Icone[] = [
-    {
-      tipo: 'quente',
-      titulo: 'Dia mais quente',
-      valor: graus(recordes.mais_quente.valor),
-      detalhe: diaPorExtenso(quente),
-      x: xQuente,
-      y: pontoEm(xQuente)?.maxima,
-      dx: 0,
-      dy: 0,
-    },
-    {
-      tipo: 'frio',
-      titulo: 'Dia mais frio',
-      valor: graus(recordes.mais_frio.valor),
-      detalhe: diaPorExtenso(frio),
-      x: xFrio,
-      y: pontoEm(xFrio)?.minima,
-      dx: 0,
-      dy: 0,
-    },
-    {
-      tipo: 'chuva',
-      titulo: 'Dia mais chuvoso',
-      valor: `${recordes.maior_chuva.valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mm`,
-      detalhe: diaPorExtenso(chuva),
-      x: xChuva,
-      y: max,
-      dx: afastar,
-      dy: LINHA_DE_CIMA,
-    },
-    {
-      tipo: 'seca',
-      titulo: 'Maior seca',
-      valor: `${maior_seca.dias} dias`,
-      detalhe: `com menos de 1 mm de chuva por dia, de ${diaPorExtenso(secaInicio)} a ${diaPorExtenso(secaFim)}`,
-      x: xSol,
-      y: max,
-      dx: -afastar,
-      dy: LINHA_DE_CIMA,
-    },
-  ]
+  function abrir(i: number) {
+    if (ano === null) onAno(dados[i].x)
+    else if (mes === null) onMes(dados[i].x)
+  }
+
+  function indicePeloMouse(evento: MouseEvent<HTMLDivElement>) {
+    const caixa = evento.currentTarget.getBoundingClientRect()
+    return prender(Math.round(((evento.clientX - caixa.left) / caixa.width) * (n - 1)))
+  }
+
+  // Teclado: setas escolhem o ponto, Enter abre os meses (ou os dias) dele.
+  function teclar(evento: KeyboardEvent<HTMLDivElement>) {
+    const passo = { ArrowRight: 1, ArrowLeft: -1 }[evento.key]
+    if (passo) {
+      evento.preventDefault()
+      setIndice(atual === null ? 0 : prender(atual + passo))
+    } else if (evento.key === 'Home' || evento.key === 'End') {
+      evento.preventDefault()
+      setIndice(evento.key === 'Home' ? 0 : n - 1)
+    } else if ((evento.key === 'Enter' || evento.key === ' ') && atual !== null && clicavel) {
+      evento.preventDefault()
+      abrir(atual)
+      setIndice(0)
+    }
+  }
+
+  const nivel = `${ano}-${mes}`
 
   return (
-    <div className="grafico">
-      {/* A key muda a cada nível: o gráfico é montado de novo e refaz a animação de entrada. */}
-      <ResponsiveContainer key={`${ano}-${mes}`} width="100%" height={410}>
-        <ComposedChart
-          data={dados}
-          margin={{ top: 44, right: 20, bottom: 0, left: 0 }}
-          style={{ cursor: clicavel ? 'pointer' : 'default' }}
-          onClick={(estado) => {
-            const p = dados[Number(estado.activeIndex)]
-            if (!p) return
-            setEmFoco(null)
-            if (ano === null) onAno(p.x)
-            else if (mes === null) onMes(p.x)
-          }}
-        >
-          <defs>
-            <linearGradient id="degrade-temperatura" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={QUENTE} stopOpacity={0.6} />
-              <stop offset="50%" stopColor="#ebe5dc" stopOpacity={0.5} />
-              <stop offset="100%" stopColor={FRIO} stopOpacity={0.6} />
-            </linearGradient>
-          </defs>
+    <>
+      <canvas ref={gradeRef} className="grade" aria-hidden="true" />
 
-          <CartesianGrid vertical={false} stroke={LINHA} />
-          <XAxis
-            dataKey="x"
-            type="number"
-            domain={['dataMin', 'dataMax']}
-            ticks={dados.map((p) => p.x)}
-            tickLine={false}
-            tickMargin={12}
-            axisLine={{ stroke: LINHA }}
-            tick={{ fill: SUAVE, fontSize: 13 }}
-            minTickGap={16}
-          />
-          <YAxis
-            domain={[min, max]}
-            ticks={marcasY(min, max)}
-            interval={0}
-            tickFormatter={graus}
-            tickLine={false}
-            axisLine={false}
-            tick={{ fill: SUAVE, fontSize: 13 }}
-            width={52}
-          />
-          <Tooltip
-            content={Dica}
-            active={emFoco ? false : undefined}
-            cursor={{ stroke: SUAVE, strokeWidth: 1 }}
-          />
+      <p className="dica" aria-live="polite">
+        {dica}
+      </p>
 
-          {seca && (
-            <ReferenceArea
-              x1={seca.x1}
-              x2={seca.x2}
-              fill="#fff3c4"
-              fillOpacity={0.5}
-              zIndex={150}
-            />
-          )}
+      <div
+        ref={graficoRef}
+        className={clicavel ? 'grafico clicavel' : 'grafico'}
+        tabIndex={0}
+        aria-label={
+          clicavel
+            ? 'Temperatura: use as setas para escolher um ponto e Enter para abrir.'
+            : 'Temperatura: use as setas para escolher um dia.'
+        }
+        onMouseMove={(e) => setIndice(indicePeloMouse(e))}
+        onMouseLeave={() => setIndice(null)}
+        onBlur={() => setIndice(null)}
+        onKeyDown={teclar}
+        onClick={(e) => {
+          if (!clicavel) return
+          abrir(indicePeloMouse(e))
+          setIndice(null)
+        }}
+      >
+        {/* A key muda a cada nível: as camadas são montadas de novo e refazem a entrada suave. */}
+        <div key={nivel} className="camadas">
+          <canvas ref={faixaRef} aria-hidden="true" />
+          {w > 0 && n > 0 && (
+            <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+              {dados.map((p, i) => (
+                <line key={p.x} x1={X(i)} x2={X(i)} y1={eixo} y2={eixo + 4} stroke={TINTA} strokeOpacity={0.5} />
+              ))}
 
-          <Area
-            type="monotone"
-            dataKey="faixa"
-            stroke="none"
-            fill="url(#degrade-temperatura)"
-            activeDot={false}
-            animationDuration={700}
-          />
-          <Line
-            type="monotone"
-            dataKey="temperatura"
-            stroke={TINTA}
-            strokeWidth={2}
-            dot={false}
-            activeDot={{ r: 4, fill: TINTA, stroke: '#fff', strokeWidth: 2 }}
-            animationDuration={700}
-          />
-
-          {icones.map((icone) => {
-            if (icone.x === null || icone.y === undefined) return null
-            const mostrar = (left: number, top: number) => setEmFoco({ ...icone, left, top })
-
-            return (
-              <ReferenceDot
-                key={icone.tipo}
-                x={icone.x}
-                y={icone.y}
-                ifOverflow="visible"
-                shape={({ cx = 0, cy = 0 }) => {
-                  const x = cx + icone.dx
-                  const y = cy + icone.dy
-                  return (
-                    <g
-                      className="icone"
-                      transform={`translate(${x - 12} ${y - 12})`}
-                      tabIndex={0}
-                      role="img"
-                      aria-label={`${icone.titulo}: ${icone.valor}, ${icone.detalhe}`}
-                      onMouseEnter={() => mostrar(x, y)}
-                      onMouseLeave={() => setEmFoco(null)}
-                      onFocus={() => mostrar(x, y)}
-                      onBlur={() => setEmFoco(null)}
-                    >
-                      <circle cx={12} cy={12} r={13} fill="#fff" stroke={LINHA} />
-                      <g transform="translate(12 12) scale(0.82) translate(-12 -12)">
-                        <Glifo tipo={icone.tipo} />
-                      </g>
-                    </g>
-                  )
-                }}
+              <path
+                d={`M${X(0)} ${Y(dados[0].temperatura)}${curva(dados.map((p, i): Pt => [X(i), Y(p.temperatura)]))}`}
+                fill="none"
+                stroke={TINTA}
+                strokeWidth={1.6}
               />
-            )
-          })}
-        </ComposedChart>
-      </ResponsiveContainer>
+              <line x1={0} x2={w} y1={eixo} y2={eixo} stroke={TINTA} strokeOpacity={0.4} />
 
-      {emFoco && (
-        <div
-          className={`dica dica-recorde ${emFoco.top < 150 ? 'abaixo' : 'acima'}`}
-          style={{ left: emFoco.left, top: emFoco.top }}
-        >
-          <p className="dica-titulo">{emFoco.titulo}</p>
-          <p>
-            <strong>{emFoco.valor}</strong>
-          </p>
-          <p>{emFoco.detalhe}</p>
+              {temSeca && (
+                <rect x={secaX1} y={eixo - 3} width={Math.max(5, secaX2 - secaX1)} height={6} fill={SECA} />
+              )}
+              {iChuva >= 0 && (
+                <line x1={X(iChuva)} x2={X(iChuva)} y1={eixo - 6} y2={eixo + 6} stroke={CHUVA} strokeWidth={3} />
+              )}
+              {iQuente >= 0 && (
+                <circle cx={X(iQuente)} cy={Y(dados[iQuente].maxima)} r={3.5} fill={FUNDO} stroke={QUENTE} strokeWidth={2} />
+              )}
+              {iFrio >= 0 && (
+                <circle cx={X(iFrio)} cy={Y(dados[iFrio].minima)} r={3.5} fill={FUNDO} stroke={FRIO} strokeWidth={2} />
+              )}
+
+              {atual !== null && (
+                <line x1={X(atual)} x2={X(atual)} y1={topo} y2={eixo} stroke={TINTA} opacity={0.45} />
+              )}
+
+              {icones.map((icone) => (
+                <svg
+                  key={icone.tipo}
+                  x={icone.x - 7.5}
+                  y={icone.y - 7.5}
+                  width={15}
+                  height={15}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke={COR_DO_ICONE[icone.tipo]}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <Glifo tipo={icone.tipo} />
+                </svg>
+              ))}
+
+              {/* O primeiro e o último rótulo encostam nas bordas, alinhados para dentro da tela. */}
+              {dados.map(
+                (p, i) =>
+                  (todosOsRotulos || p.forte) && (
+                    <text
+                      key={p.x}
+                      x={i === 0 ? 2 : i === n - 1 ? w - 2 : X(i)}
+                      y={eixo + 9}
+                      dy="0.8em"
+                      textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
+                      fill={p.forte ? TINTA : '#444'}
+                    >
+                      {p.rotulo}
+                    </text>
+                  ),
+              )}
+            </svg>
+          )}
         </div>
-      )}
-    </div>
+      </div>
+    </>
   )
 }
 

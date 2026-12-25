@@ -1,20 +1,15 @@
-@import './assets/font.css';
+/* Cores e fonte dos rascunhos (rascunho-capa.html e rascunho-grafico.html) */
 
 :root {
-  --fundo: #fafaf8;
-  --tinta: #16181d;
-  --texto: #4b4f58;
-  --suave: #696d76;
-  --linha: #e4e4df;
-  --borda: #cfcfc8;
-  --realce: #f0f0eb;
-  --erro: #b3261e;
-  --foco: #2563c9;
+  --fundo: #f3f3f1;
+  --tinta: #0b0b0b;
+  --suave: #555;
+  --erro: #a32d2d;
 
-  font-family: 'Public Sans', system-ui, 'Segoe UI', sans-serif;
+  font-family: 'Martian Mono', ui-monospace, monospace;
   font-size: 16px;
   line-height: 1.5;
-  color: var(--texto);
+  color: var(--tinta);
   background: var(--fundo);
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
@@ -30,80 +25,60 @@ body {
   margin: 0;
 }
 
-#root {
-  min-height: 100svh;
+:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Busca: campo branco e botão preto, cantos retos. Na capa é maior; no gráfico, compacta. */
+
+.busca {
   display: flex;
-  flex-direction: column;
-}
-
-.pagina {
-  flex: 1;
-  width: 100%;
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: clamp(3rem, 12vh, 7rem) 1.25rem 3rem;
-}
-
-h1 {
-  margin: 0 0 2rem;
-  color: var(--tinta);
-  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-
-/* Busca */
-
-.busca,
-.cidades,
-.barra {
-  max-width: 36rem;
-}
-
-.busca label {
-  display: block;
-  margin-bottom: 0.4rem;
-  color: var(--tinta);
-  font-size: 0.875rem;
-  font-weight: 550;
-}
-
-.busca-linha {
-  display: flex;
-  gap: 0.5rem;
+  gap: 6px;
 }
 
 .busca input {
   flex: 1;
   min-width: 0;
-  padding: 0.7rem 0.9rem;
+  height: 36px;
+  padding: 0 12px;
   font: inherit;
+  font-size: 12px;
   color: var(--tinta);
   background: #fff;
-  border: 1px solid var(--borda);
-  border-radius: 8px;
-  transition: border-color 0.15s;
+  border: 1px solid var(--tinta);
+  border-radius: 0;
 }
 
-.busca input:hover {
-  border-color: var(--suave);
+.busca input::placeholder {
+  color: var(--tinta);
+  opacity: 1;
 }
 
 .busca button {
-  padding: 0.7rem 1.25rem;
+  height: 36px;
+  padding: 0 14px;
   font: inherit;
-  font-weight: 600;
+  font-size: 11px;
   color: #fff;
   background: var(--tinta);
-  border: 0;
-  border-radius: 8px;
+  border: 1px solid var(--tinta);
+  border-radius: 0;
   cursor: pointer;
-  transition: background 0.15s, transform 0.1s;
+  transition: background 0.15s;
 }
 
 .busca button:hover {
-  background: #2e3138;
+  background: #2b2b2b;
 }
 
 .busca button:active {
@@ -116,15 +91,75 @@ h1 {
   transform: none;
 }
 
-:focus-visible {
-  outline: 2px solid var(--foco);
-  outline-offset: 2px;
+/* Capa */
+
+.capa {
+  /* Largura da busca; o título usa a mesma */
+  --capa-largura: clamp(260px, 32vw, 440px);
+  position: relative;
+  min-height: max(100svh, 460px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-/* Resultado da busca */
+.relevo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 
+.relevo-grupo {
+  animation: flutuar 9s ease-in-out infinite;
+}
+
+.capa-conteudo {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 48px 40px 28px;
+}
+
+.capa-titulo {
+  width: var(--capa-largura);
+}
+
+/* O tamanho da fonte é calculado no Titulo (Capa.tsx) para o texto ocupar a largura da busca */
+.capa h1 {
+  display: inline-block;
+  margin: 0;
+  font-size: 50px;
+  font-weight: 500;
+  line-height: 1.05;
+  /* Em em, não em px: assim o espaçamento cresce junto com a fonte e a medida fica exata */
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.titulo-linha {
+  display: block;
+}
+
+.letra {
+  display: inline-block;
+  animation: ondular 3.6s ease-in-out infinite;
+}
+
+.capa-busca {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  width: var(--capa-largura);
+}
+
+/* Avisos e lista de cidades, logo acima do campo */
 .conteudo {
-  margin-top: 2.5rem;
+  min-height: 16px;
+  margin: 0 0 6px;
+  font-size: 11px;
 }
 
 .conteudo p {
@@ -135,13 +170,17 @@ h1 {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--linha);
+  background: #fff;
+  border: 1px solid var(--tinta);
 }
 
 .cidades li {
-  border-bottom: 1px solid var(--linha);
   animation: entrar 0.25s ease-out both;
   animation-delay: calc(var(--i) * 30ms);
+}
+
+.cidades li + li {
+  border-top: 1px solid #e4e4df;
 }
 
 .cidades button {
@@ -150,8 +189,9 @@ h1 {
   justify-content: space-between;
   gap: 1rem;
   width: 100%;
-  padding: 0.85rem 0.5rem;
+  padding: 10px 12px;
   font: inherit;
+  font-size: 12px;
   color: inherit;
   text-align: left;
   background: none;
@@ -161,17 +201,16 @@ h1 {
 }
 
 .cidades button:hover {
-  background: var(--realce);
+  background: var(--fundo);
 }
 
 .cidade-nome {
-  color: var(--tinta);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .cidade-local {
-  color: var(--suave);
-  font-size: 0.9rem;
+  color: #5c5c5a;
+  font-size: 11px;
   text-align: right;
 }
 
@@ -186,207 +225,289 @@ h1 {
   }
 }
 
-/* Carregamento */
+.erro {
+  color: var(--erro);
+}
+
+.lupa-tabela {
+  position: absolute;
+  right: 40px;
+  bottom: 28px;
+  width: 200px;
+  height: 120px;
+  pointer-events: none;
+}
+
+/* Carregamento: a lupa em pontinhos da capa, maior, no lugar da busca */
+
+.carregando-lupa {
+  display: block;
+  width: min(100%, 300px);
+  aspect-ratio: 5 / 3;
+  margin-bottom: 14px;
+  /* A tabela começa a 15% da borda do desenho: puxa para alinhar com o texto de baixo */
+  transform: translateX(-15%);
+}
 
 .carregando-cidade {
-  color: var(--tinta);
-  font-weight: 600;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .carregando-cidade span {
-  margin-left: 0.5rem;
+  margin-left: 6px;
   color: var(--suave);
+  font-size: 11px;
   font-weight: 400;
 }
 
-.conteudo .carregando-msg {
-  margin-top: 0.25rem;
+.carregando-msg {
+  margin: 2px 0 0;
+  color: var(--suave);
+  font-size: 11px;
   animation: entrar 0.3s ease-out both;
 }
 
-.barra {
+/* Tela do gráfico */
+
+.resultado {
   position: relative;
-  height: 2px;
-  margin-top: 1.25rem;
+  /* Cria uma camada própria: a grade (z-index -1) fica atrás do conteúdo, mas na frente do fundo */
+  isolation: isolate;
+  height: 100svh;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  background: var(--linha);
-  border-radius: 2px;
 }
 
-.barra::after {
-  content: '';
+.grade {
   position: absolute;
-  inset: 0;
-  width: 35%;
-  background: var(--tinta);
-  animation: correr 1.4s ease-in-out infinite;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
-/* Gráfico */
-
-h2 {
-  margin: 0;
-  color: var(--tinta);
-  font-size: 1.5rem;
-  font-weight: 650;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding: 24px 32px 0;
 }
 
-h2 span {
-  margin-left: 0.6rem;
+.cidade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.local {
   color: var(--suave);
-  font-size: 1rem;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0;
-}
-
-.conteudo .nota {
-  margin: 0.35rem 0 1.25rem;
-  color: var(--suave);
-  font-size: 0.9rem;
 }
 
 .caminho ol {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  margin: 0 0 1rem;
+  margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.95rem;
 }
 
 .caminho li + li::before {
   content: '›' / '';
-  margin: 0 0.5rem;
+  margin: 0 0.4em;
   color: var(--suave);
 }
 
 .caminho button {
   padding: 0;
   font: inherit;
-  color: var(--texto);
+  letter-spacing: inherit;
+  color: inherit;
   background: none;
   border: 0;
   text-decoration: underline;
-  text-decoration-color: var(--borda);
-  text-underline-offset: 3px;
+  text-decoration-color: rgb(11 11 11 / 0.25);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
   cursor: pointer;
-  transition: color 0.15s, text-decoration-color 0.15s;
+  transition: text-decoration-color 0.15s;
 }
 
 .caminho button:hover {
-  color: var(--tinta);
   text-decoration-color: currentColor;
 }
 
-.caminho [aria-current] {
-  color: var(--tinta);
-  font-weight: 600;
+.topo .busca input {
+  flex: none;
+  width: 150px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 11px;
 }
 
-.conteudo .recharts-wrapper {
+.topo .busca button {
+  height: 30px;
+  padding: 0 12px;
+}
+
+/* Máxima, média e mínima do ponto sob o mouse. Altura fixa: o gráfico não pula quando o texto muda. */
+.dica {
+  height: 20px;
+  margin: 10px 0 0;
+  padding: 0 32px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: pre;
+  overflow: hidden;
+}
+
+/* O gráfico ocupa a altura que sobra e a largura inteira da tela */
+.grafico {
+  position: relative;
+  flex: 1;
+  min-height: 240px;
+}
+
+.grafico.clicavel {
+  cursor: pointer;
+}
+
+.grafico:focus-visible {
+  outline-offset: -2px;
+}
+
+.camadas {
+  position: absolute;
+  inset: 0;
   animation: entrar 0.4s ease-out both;
 }
 
-.dica {
-  min-width: 9rem;
-  padding: 0.6rem 0.8rem;
-  background: #fff;
-  border: 1px solid var(--linha);
-  border-radius: 8px;
-  box-shadow: 0 4px 14px rgb(22 24 29 / 0.08);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.conteudo .dica p {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--suave);
-}
-
-.conteudo .dica .dica-titulo {
-  margin-bottom: 0.3rem;
-  color: var(--tinta);
-  font-weight: 650;
-}
-
-.grafico {
-  position: relative;
-}
-
-.icone {
-  outline: none;
-}
-
-.icone circle {
-  transition: stroke 0.15s;
-}
-
-.icone:hover > circle,
-.icone:focus-visible > circle {
-  stroke: var(--tinta);
-}
-
-.icone:focus-visible > circle {
-  stroke: var(--foco);
-  stroke-width: 2;
-}
-
-.dica-recorde {
+.camadas canvas,
+.camadas svg {
   position: absolute;
-  z-index: 1;
-  width: max-content;
-  max-width: 17rem;
-  pointer-events: none;
-  animation: aparecer 0.15s ease-out both;
-}
-
-.dica-recorde.acima {
-  transform: translate(-50%, calc(-100% - 20px));
-}
-
-.dica-recorde.abaixo {
-  transform: translate(-50%, 20px);
-}
-
-.conteudo .dica-recorde p:last-child {
+  top: 0;
+  left: 0;
   display: block;
 }
 
-.dica i {
-  width: 10px;
-  height: 2px;
-  border-radius: 1px;
+.camadas text {
+  font-size: 11px;
 }
 
-.dica strong {
-  color: var(--tinta);
-  font-weight: 650;
+/* Rodapé (as duas telas): faixa preta com o crédito obrigatório e os perfis */
+
+.creditos {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 12px 40px;
+  color: var(--fundo);
+  background: var(--tinta);
+  font-size: 11px;
 }
 
-/* Mensagens */
-
-.erro {
-  color: var(--erro);
+.resultado .creditos {
+  padding-inline: 32px;
 }
 
-/* Rodapé */
-
-.rodape {
-  padding: 1.5rem 1.25rem;
-  color: var(--suave);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-.rodape a {
-  color: var(--tinta);
+.creditos a {
+  color: var(--fundo);
   text-underline-offset: 2px;
 }
+
+.creditos :focus-visible {
+  outline-color: var(--fundo);
+}
+
+.perfis {
+  display: flex;
+  gap: 14px;
+}
+
+.perfis a {
+  display: flex;
+}
+
+.perfis svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Celular */
+@media (max-width: 640px) {
+  /* Capa: busca e título na largura toda; a lupa do canto sai para não ficar por cima da busca */
+  .capa {
+    --capa-largura: 100%;
+  }
+
+  .capa-conteudo {
+    padding: 32px 20px 20px;
+  }
+
+  .lupa-tabela {
+    display: none;
+  }
+
+  /* Gráfico: a busca desce para baixo do nome e a dica pode usar duas linhas */
+  .topo {
+    padding: 16px 20px 0;
+  }
+
+  .topo .busca {
+    width: 100%;
+  }
+
+  .topo .busca input {
+    flex: 1;
+    width: auto;
+  }
+
+  .dica {
+    height: 34px;
+    padding: 0 20px;
+    white-space: pre-wrap;
+  }
+
+  .creditos,
+  .resultado .creditos {
+    padding-inline: 20px;
+  }
+}
+
+/* Celular deitado (tela baixa): menos respiro no topo, para o gráfico caber inteiro */
+@media (max-height: 500px) {
+  .topo {
+    padding-top: 12px;
+  }
+
+  .dica {
+    margin-top: 4px;
+  }
+}
+
+/* Animações */
 
 @keyframes entrar {
   from {
@@ -395,18 +516,16 @@ h2 span {
   }
 }
 
-@keyframes aparecer {
-  from {
-    opacity: 0;
+/* Capa: as linhas topográficas sobem e descem; as letras do título ondulam */
+@keyframes flutuar {
+  50% {
+    transform: translateY(-7px);
   }
 }
 
-@keyframes correr {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
+@keyframes ondular {
+  50% {
+    transform: translateY(-5px);
   }
 }
 
