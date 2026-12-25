@@ -1,9 +1,16 @@
 import requests
 import pandas as pd
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI();
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["GET"],
+)
 
 @app.get("/")
 def inicio():
@@ -42,3 +49,83 @@ def buscar_cidades(nome: str): #ele vai pegar o nome da cidade que o jovem digit
 
 
     return cidades.to_dict(orient="records")#devolve uma lista de cidades q passaram no filtro 
+
+@app.get("/clima") #quando fulano clicar na cidade escolhida essa rota vai fazer a busca dos dados para serem mandados pro front
+def buscar_clima(lat: float, lon: float): #a cidade é representada pela latitude e longitude
+    url = "https://archive-api.open-meteo.com/v1/archive" #API que vamos buscar o dados climáticos de determinado dia da cidade filtrada pela latitude e longitude
+
+    params={ #os parametros mandados, s dados que queremos, da city de lat e lon, do ano até o ano tal. cada dia queremos requisitar essas informações
+        "latitude": lat,
+        "longitude": lon,
+        "start_date": "1996-01-01",
+        "end_date": "2025-12-31",
+        "daily": ["temperature_2m_max", "temperature_2m_min", "temperature_2m_mean", "precipitation_sum"],
+        "timezone": "America/Sao_Paulo",
+    }
+    resp2 = requests.get(url, params=params)#resp vai receber os dados que vieram da requisição com os param
+
+    if resp2.status_code == 429: #checa se a open recusou a requisição, se recuso o raise para a função ali mesmo e lança um erro, o HTTPException é  erro do proprio FastApi e transforma o erro numa resposta para o front com status e uma mensagem de detalhe
+        raise HTTPException(status_code=429, detail="Muitas buscas hoje, tente amanhã")
+    resp2.raise_for_status() #cuida dos demais erros
+    dados2 = resp2.json() #se deu certo converte a resposta http em json para um dicionário Python
+
+    clima = pd.DataFrame(dados2["daily"]) #cria um data frame(monta a tabela com as colunas de ano e mes)
+    clima["time"] = pd.to_datetime(clima["time"])#pega a coluna que ja existe, com datas em texto e transforma em data de vdd e guarda no mesmo lugar, na mesma coluna
+    clima["ano"] = clima["time"].dt.year
+    clima["mes"] = clima["time"].dt.month
+
+    linha_quente = clima["temperature_2m_max"].idxmax() #passa pelas colunas com a maior e menor temperatura de cada/ e chuva de cada dia e calcula qual o maior e menor, e devolve o índice(qual linha ela está)
+    linha_fria = clima["temperature_2m_min"].idxmin()
+    linha_chuva = clima["precipitation_sum"].idxmax()
+
+    media_ano = clima.groupby("ano")["temperature_2m_mean"].mean()#aqui cada ano dia de ano igual, todos os de 1996 são amontoados em um grupo, totalizando 30 grupos ano, cada um, um ano diferente, e o .mena() passa por cada um dos grupos calculando a "temperatura_2m_mean" de cada linha de cada dia, ai media_ano recebe uma Series(coluna) com o ano de índice e a média calculada daquele ano de valor
+
+    #chuva
+    total_mes = clima.groupby(["ano", "mes"]) ["precipitation_sum"].sum() #muito parecido pega cada um dos 12 meses de cada ano e agrupa seus dias em um grupo, e ai faz o calculo dos valores da coluna precipitation_sum dos dias daquele mês e soma eles, ai devolve uma Series tabela com o ano, e os meses, e a precipitação caida naquele mês
+    chuva_mes = total_mes.groupby("mes").mean()
+
+
+    contagem = 0
+    maior_seca = 0
+
+    for chuva in clima["precipitation_sum"]: # um for passa por cada dia e compara o "precipitation_sum", se for menor que 1mm conta como seco, e aumenta no contagem que dps vai para maior_seca, se chover mais q 1mm a contagem zera
+        if chuva < 1:
+            contagem += 1
+            maior_seca = max(maior_seca, contagem)
+        else:
+            contagem = 0
+
+    # 9. Camadas do gráfico: anos, meses de cada ano e dias
+    anos = media_ano.round(1).reset_index(name="temperatura")
+
+    media_mes = clima.groupby(["ano", "mes"])["temperature_2m_mean"].mean()
+    meses = media_mes.round(1).reset_index(name="temperatura")
+
+    clima["dia"] = clima["time"].dt.day
+    dias = clima[["ano", "mes", "dia", "temperature_2m_mean"]]
+    dias = dias.rename(columns={"temperature_2m_mean": "temperatura"})
+    dias = dias.dropna()
+
+
+    return {
+        "recordes": {
+            "mais_quente": {
+                "data": clima.loc[linha_quente, "time"].strftime("%Y-%m-%d"),
+                "valor": clima.loc[linha_quente, "temperature_2m_max"],
+            },
+            "mais_frio": {
+                "data": clima.loc[linha_fria, "time"].strftime("%Y-%m-%d"),
+                "valor": clima.loc[linha_fria, "temperature_2m_min"],
+            },
+            "maior_chuva": {
+                "data": clima.loc[linha_chuva, "time"].strftime("%Y-%m-%d"),
+                "valor": clima.loc[linha_chuva, "precipitation_sum"],
+            },
+        },
+        "maior_seca": maior_seca,
+        "anos": anos.to_dict(orient="records"),
+        "meses": meses.to_dict(orient="records"),
+        "dias": dias.to_dict(orient="records"),
+        "chuva_mes": chuva_mes.round(1).reset_index(name="chuva").to_dict(orient="records"),
+    }
+
