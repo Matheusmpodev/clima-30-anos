@@ -314,6 +314,49 @@ h2 span {
   font-weight: 650;
 }
 
+.grafico {
+  position: relative;
+}
+
+.icone {
+  outline: none;
+}
+
+.icone circle {
+  transition: stroke 0.15s;
+}
+
+.icone:hover > circle,
+.icone:focus-visible > circle {
+  stroke: var(--tinta);
+}
+
+.icone:focus-visible > circle {
+  stroke: var(--foco);
+  stroke-width: 2;
+}
+
+.dica-recorde {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: 17rem;
+  pointer-events: none;
+  animation: aparecer 0.15s ease-out both;
+}
+
+.dica-recorde.acima {
+  transform: translate(-50%, calc(-100% - 20px));
+}
+
+.dica-recorde.abaixo {
+  transform: translate(-50%, 20px);
+}
+
+.conteudo .dica-recorde p:last-child {
+  display: block;
+}
+
 .dica i {
   width: 10px;
   height: 2px;
@@ -349,6 +392,12 @@ h2 span {
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
   }
 }
 
